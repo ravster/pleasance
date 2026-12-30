@@ -172,27 +172,44 @@ dispatch_tool(const char *name, const char *args_json) {
 	return result;
 }
 
-/* --- Static Tool Schema Definition --- */
-static cJSON *
-build_tools_schema(void) {
-	const char *schema_str =
-		"["
-		"  {\"type\":\"function\",\"function\":{\"name\":\"list_files\","
-		"   \"description\":\"List files in project workspace.\","
-		"   \"parameters\":{\"type\":\"object\",\"properties\":{\"sub_path\":{\"type\":\"string\"}},"
-		"   \"required\":[\"sub_path\"],\"additionalProperties\":false}}},"
-		"  {\"type\":\"function\",\"function\":{\"name\":\"read_file\","
-		"   \"description\":\"Read 1-based line range from a file.\","
-		"   \"parameters\":{\"type\":\"object\",\"properties\":{"
-		"   \"file_path\":{\"type\":\"string\"},\"start_line\":{\"type\":\"integer\"},\"end_line\":{\"type\":\"integer\"}},"
-		"   \"required\":[\"file_path\",\"start_line\",\"end_line\"],\"additionalProperties\":false}}},"
-		"  {\"type\":\"function\",\"function\":{\"name\":\"edit_file\","
-		"   \"description\":\"Replace an exact, unique code block in a file.\","
-		"   \"parameters\":{\"type\":\"object\",\"properties\":{"
-		"   \"file_path\":{\"type\":\"string\"},\"search_block\":{\"type\":\"string\"},\"replace_block\":{\"type\":\"string\"}},"
-		"   \"required\":[\"file_path\",\"search_block\",\"replace_block\"],\"additionalProperties\":false}}}"
-		"]";
-	return cJSON_Parse(schema_str);
+// We don't bother closing fp or cleaning out cJSON because the whole process should fail
+// if this doesn't work.
+static cJSON*
+load_tools_schema(const char* path) {
+	FILE* fp = fopen(path, "rb");
+	if (!fp) {
+		fprintf(stderr, "Can't open tools.json.\n");
+		return NULL;
+	}
+	if (fseek(fp, 0, SEEK_END) != 0) {
+		fprintf(stderr, "Couldn't get to tools.json EOF.\n");
+		return NULL;
+	}
+	long fsize = ftell(fp);
+	if (fsize < 1) {
+		fprintf(stderr, "tools.json is too small to make sense. size=%ld\n", fsize);
+		return NULL;
+	}
+	rewind(fp);
+
+	char* buf = malloc(fsize + 1);
+	size_t read = fread(buf, 1, fsize, fp);
+	buf[read] = 0;
+	fclose(fp);
+
+	cJSON* body = cJSON_Parse(buf);
+	if (!body) {
+		fprintf(stderr, "tools.json. Can't parse into json. buf=%s\n", buf);
+		return NULL;
+	}
+
+	if (!cJSON_IsArray(body)) {
+		fprintf(stderr, "tools.json must be an array. It is %s\n", buf);
+		return NULL;
+	}
+
+	free(buf);
+	return body;
 }
 
 // POST to DeepSeek
@@ -247,9 +264,14 @@ main(void) {
 		return 1;
 	}
 
+	cJSON *tools = load_tools_schema("tools.json");
+	if (!tools) {
+		fprintf(stderr, "Error: Failed to load tools.json.\n");
+		return 1;
+	}
+
 	curl_global_init(CURL_GLOBAL_DEFAULT);
 	CURL *curl = curl_easy_init();
-	cJSON *tools = build_tools_schema();
 
 	/* Initialize Append-Only Message History */
 	cJSON *messages = cJSON_CreateArray();

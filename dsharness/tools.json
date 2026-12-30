@@ -1,0 +1,49 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "list_files",
+      "description": "List files in project workspace.",
+      "parameters": {
+        "type": "object",
+        "properties": { "sub_path": { "type": "string" } },
+        "required": ["sub_path"],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "read_file",
+      "description": "Read 1-based line range from a file.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "file_path": { "type": "string" },
+          "start_line": { "type": "integer" },
+          "end_line": { "type": "integer" }
+        },
+        "required": ["file_path", "start_line", "end_line"],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "edit_file",
+      "description": "Replace an exact, unique code block in a file.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "file_path": { "type": "string" },
+          "search_block": { "type": "string" },
+          "replace_block": { "type": "string" }
+        },
+        "required": ["file_path", "search_block", "replace_block"],
+        "additionalProperties": false
+      }
+    }
+  }
+]
