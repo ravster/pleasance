@@ -144,6 +144,53 @@ tool_edit_file(const char *path, const char *search, const char *replace) {
 	return strdup("Success: File patched.");
 }
 
+/* --- Tool 4: compile (clang build of harness.c) --- */
+static char *
+tool_compile(void) {
+	FILE *fp = popen("clang -Wall -Wextra harness.c -o harness -lcurl -lcjson 2>&1", "r");
+	if (!fp) return strdup("Error: Failed to run clang.");
+
+	size_t cap = 4096, len = 0;
+	char *out = malloc(cap);
+	out[0] = 0;
+
+	char line[4096];
+	while (fgets(line, sizeof(line), fp)) {
+		size_t need = strlen(line) + 1;
+		if (len + need >= cap) {
+			cap *= 2;
+			out = realloc(out, cap);
+		}
+		len += snprintf(out + len, cap - len, "%s", line);
+	}
+
+	int status = pclose(fp);
+	if (status == -1) {
+		out = realloc(out, len + 32);
+		len += snprintf(out + len, 32, "\nError: pclose failed.\n");
+		return out;
+	}
+
+	// pclose returns the wait status, so use WEXITSTATUS-style handling:
+	// exit code lives in bits 8..15, raw signal status (if killed) in bits 0..6.
+	int exit_code = (status >> 8) & 0xff;
+	int term_sig = status & 0x7f;
+
+	char summary[256];
+	if (term_sig != 0) {
+		snprintf(summary, sizeof(summary), "\n[compile] clang terminated by signal %d.\n", term_sig);
+	} else if (exit_code == 0) {
+		snprintf(summary, sizeof(summary), "\n[compile] Success: harness built (exit 0).\n");
+	} else {
+		snprintf(summary, sizeof(summary), "\n[compile] Failed: clang exited with status %d.\n", exit_code);
+	}
+
+	size_t slen = strlen(summary);
+	out = realloc(out, len + slen + 1);
+	memcpy(out + len, summary, slen + 1);
+	return out;
+}
+
 /* --- Tool Dispatcher --- */
 static char *
 dispatch_tool(const char *name, const char *args_json) {
@@ -164,6 +211,8 @@ dispatch_tool(const char *name, const char *args_json) {
 		cJSON *sb = cJSON_GetObjectItem(args, "search_block");
 		cJSON *rb = cJSON_GetObjectItem(args, "replace_block");
 		result = tool_edit_file(fp->valuestring, sb->valuestring, rb->valuestring);
+	} else if (strcmp(name, "compile") == 0) {
+		result = tool_compile();
 	} else {
 		result = strdup("Error: Unknown tool.");
 	}

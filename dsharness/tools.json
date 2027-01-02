@@ -45,5 +45,17 @@
         "additionalProperties": false
       }
     }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "compile",
+      "description": "Compile harness.c with clang (as in do.sh) and return the compiler output.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
   }
 ]
